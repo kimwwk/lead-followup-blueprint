@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Follow-up — Human-in-the-Loop Review</title>
+<style>
+/* ============ tokens (dark, screen-share legible) ============ */
+:root{
+  --page:#0d0d0d;
+  --surface:#1a1a19;
+  --surface-2:#222221;
+  --surface-3:#2a2a28;
+  --ink:#ffffff;
+  --ink-2:#c3c2b7;
+  --ink-3:#898781;
+  --line:#2c2c2a;
+  --border:rgba(255,255,255,.10);
+  --blue:#3987e5;
+  --good:#0ca30c;
+  --warn:#fab219;
+  --serious:#ec835a;
+  --crit:#d03b3b;
+  --crit-text:#e66767;
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-color:#3a3a38 var(--page)}
+body{
+  background:var(--page);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+kbd{
+  font-family:inherit;font-size:.78em;font-weight:600;
+  border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;
+  padding:1px 7px;color:var(--ink-2);background:rgba(255,255,255,.05);
+}
+
+/* ============ header ============ */
+header{
+  position:sticky;top:0;z-index:40;
+  background:rgba(13,13,13,.92);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line);
+}
+.hdr-inner{
+  max-width:1240px;margin:0 auto;padding:12px 24px;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+}
+.brand{display:flex;flex-direction:column;gap:1px;margin-right:6px}
+.brand h1{font-size:19px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.brand small{font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+.tabs{display:flex;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px}
+.tab{padding:7px 18px;border-radius:7px;font-size:15px;font-weight:600;color:var(--ink-2)}
+.tab:hover{color:var(--ink)}
+.tab.active{background:var(--surface-3);color:var(--ink)}
+.stats{display:flex;gap:10px;margin-left:auto}
+.stat{
+  display:flex;align-items:baseline;gap:8px;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:6px 14px;min-width:118px;
+}
+.stat b{font-size:24px;font-weight:700;line-height:1}
+.stat span{font-size:12.5px;color:var(--ink-3);letter-spacing:.4px;text-transform:uppercase}
+.stat.approved b{color:var(--good)}
+.stat.rejected b{color:var(--crit-text)}
+.hdr-actions{display:flex;gap:8px}
+.btn{
+  border:1px solid var(--border);border-radius:9px;
+  padding:8px 15px;font-size:14.5px;font-weight:600;color:var(--ink-2);
+  background:var(--surface);transition:background .15s,color .15s,border-color .15s;
+  white-space:nowrap;
+}
+.btn:hover{background:var(--surface-3);color:var(--ink)}
+.btn.danger-armed{border-color:var(--crit);color:var(--crit-text);background:rgba(208,59,59,.12)}
+.btn.primary{border-color:rgba(57,135,229,.6);color:#8fbdf2;background:rgba(57,135,229,.14)}
+.btn.primary:hover{background:rgba(57,135,229,.26);color:#fff}
+.btn.style-chip{border-color:rgba(57,135,229,.55);color:#8fbdf2;display:none}
+.btn.style-chip.on{display:inline-block}
+
+/* ============ banner ============ */
+#sampleBanner{
+  display:none;background:rgba(250,178,25,.13);border-bottom:1px solid rgba(250,178,25,.4);
+  color:var(--warn);text-align:center;padding:9px 16px;
+  font-size:15px;font-weight:700;letter-spacing:.5px;
+}
+#sampleBanner.show{display:block}
+#sampleBanner small{font-weight:500;color:var(--ink-2);letter-spacing:0;margin-left:10px}
+
+/* ============ layout ============ */
+main{max-width:1240px;margin:0 auto;padding:26px 24px 90px}
+.view{display:none}
+.view.active{display:block;animation:viewIn .25s ease}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ============ dashboard ============ */
+.dash-head{display:flex;align-items:center;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.dash-head h2{font-size:26px;font-weight:750}
+.dash-head .src-chip{
+  font-size:12.5px;font-weight:600;color:var(--ink-3);
+  border:1px solid var(--border);border-radius:99px;padding:3px 12px;
+}
+.dash-head .cta{margin-left:auto;font-size:16px;padding:11px 22px}
+.table-wrap{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  overflow-x:auto;
+}
+table{width:100%;border-collapse:collapse;font-size:16.5px;min-width:860px}
+thead th{
+  text-align:left;font-size:12.5px;letter-spacing:.9px;text-transform:uppercase;
+  color:var(--ink-3);font-weight:650;padding:13px 16px;border-bottom:1px solid var(--line);
+  white-space:nowrap;
+}
+tbody td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:hover{background:rgba(255,255,255,.035)}
+td.name-cell b{font-size:17px;font-weight:680}
+td.snapshot-cell{
+  color:var(--ink-2);max-width:380px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+td .muted{color:var(--ink-3)}
+.touch{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.touch .dot{width:9px;height:9px;border-radius:99px;background:var(--ink-3);flex:none}
+.touch.stale{color:var(--warn)}
+.touch.stale .dot{background:var(--warn)}
+.touch.very-stale{color:var(--serious)}
+.touch.very-stale .dot{background:var(--serious)}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  border-radius:99px;padding:4px 13px;font-size:13.5px;font-weight:650;
+  white-space:nowrap;border:1px solid transparent;
+}
+.chip.pending{background:rgba(255,255,255,.07);color:var(--ink-2);border-color:var(--border)}
+.chip.approved{background:rgba(12,163,12,.15);color:var(--good);border-color:rgba(12,163,12,.4)}
+.chip.rejected{background:rgba(208,59,59,.15);color:var(--crit-text);border-color:rgba(208,59,59,.4)}
+.chip.v2{background:rgba(57,135,229,.15);color:#8fbdf2;border-color:rgba(57,135,229,.45);font-size:12px;padding:2px 9px}
+.chip.neutral{background:rgba(255,255,255,.06);color:var(--ink-2);border-color:var(--border)}
+
+/* ============ review deck ============ */
+.deck-top{display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.deck-top h2{font-size:26px;font-weight:750}
+.deck-progress{color:var(--ink-3);font-size:15.5px;font-variant-numeric:tabular-nums}
+.progress-bar{height:5px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-bottom:24px}
+.progress-bar i{display:block;height:100%;background:var(--blue);border-radius:99px;transition:width .4s ease;width:0}
+.deck-stack{position:relative;max-width:1080px;margin:0 auto}
+.card-ghost{
+  position:absolute;inset:0;z-index:0;border-radius:var(--radius);
+  background:var(--surface-2);border:1px solid var(--border);
+  transform:scale(.97) translateY(13px);opacity:.55;
+}
+.lead-card{
+  position:relative;z-index:1;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:28px 30px 24px;
+  box-shadow:0 18px 50px rgba(0,0,0,.45);
+  transition:transform .42s cubic-bezier(.5,-.05,.75,.4),opacity .36s ease;
+}
+.lead-card.fly-right{transform:translateX(125%) rotate(6deg);opacity:0}
+.lead-card.fly-left{transform:translateX(-125%) rotate(-6deg);opacity:0}
+.lead-card.enter{animation:cardIn .4s cubic-bezier(.2,.75,.3,1)}
+@keyframes cardIn{from{transform:scale(.96) translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.card-head{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.card-head h3{font-size:29px;font-weight:750;letter-spacing:.2px;margin-right:auto}
+.card-chips{display:flex;gap:8px;flex-wrap:wrap;padding-top:6px}
+.card-snapshot{font-size:17.5px;color:var(--ink-2);max-width:70ch;margin-bottom:12px}
+.why-cold{
+  display:flex;gap:10px;align-items:baseline;
+  border-left:3px solid var(--warn);background:rgba(250,178,25,.07);
+  border-radius:0 9px 9px 0;padding:9px 14px;margin-bottom:22px;
+  font-size:15.5px;color:var(--ink-2);max-width:78ch;
+}
+.why-cold b{color:var(--warn);font-size:12px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+@media (max-width:860px){.compare{grid-template-columns:1fr}}
+.panel{border-radius:12px;padding:16px 18px 14px;display:flex;flex-direction:column;min-height:220px}
+.panel-head{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.panel-head b{font-size:12.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:750}
+.panel-head .tag{font-size:12px;color:var(--ink-3);border:1px solid var(--border);border-radius:99px;padding:1px 10px}
+.rule-panel{background:#161615;border:1px dashed #3d3d3a}
+.rule-panel .panel-head b{color:var(--ink-3)}
+.rule-panel .draft-body{color:var(--ink-3);font-size:16px}
+.rule-panel .panel-foot{color:#6d6b64;font-size:13px;margin-top:auto;padding-top:12px;font-style:italic}
+.ai-panel{background:rgba(57,135,229,.06);border:1px solid rgba(57,135,229,.42);position:relative}
+.ai-panel .panel-head b{color:#8fbdf2}
+.ai-panel .edit-hint{margin-left:auto;font-size:12.5px;color:var(--ink-3);transition:color .15s}
+.ai-panel:hover .edit-hint{color:#8fbdf2}
+.draft-body{white-space:pre-wrap;font-size:17.5px;line-height:1.6;color:var(--ink)}
+.ai-panel .draft-body{cursor:text;border-radius:8px;padding:2px 4px;margin:-2px -4px}
+.ai-panel .draft-body:hover{background:rgba(57,135,229,.08)}
+.draft-body.swap-in{animation:fadeSwap .7s ease}
+@keyframes fadeSwap{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.ai-panel.swapped{animation:swapFlash 1.3s ease}
+@keyframes swapFlash{
+  0%{box-shadow:0 0 0 0 rgba(57,135,229,0)}
+  30%{box-shadow:0 0 0 3px rgba(57,135,229,.75);background:rgba(57,135,229,.16)}
+  100%{box-shadow:0 0 0 0 rgba(57,135,229,0)}
+}
+.ai-panel textarea{
+  width:100%;min-height:190px;resize:vertical;
+  background:#101015;color:var(--ink);border:1px solid rgba(57,135,229,.6);border-radius:8px;
+  padding:10px 12px;font:inherit;font-size:17px;line-height:1.6;outline:none;
+}
+.edit-bar{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:13px;color:var(--ink-3)}
+.reasoning{
+  margin-top:12px;padding-top:11px;border-top:1px solid rgba(57,135,229,.22);
+  font-size:14.5px;color:var(--ink-2);font-style:italic;
+}
+.reasoning b{color:#8fbdf2;font-style:normal;font-size:12px;letter-spacing:1px;text-transform:uppercase;margin-right:6px}
+.applied-rules{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.edited-badge{
+  font-size:12px;font-weight:700;color:var(--warn);
+  border:1px solid rgba(250,178,25,.5);border-radius:99px;padding:1px 10px;
+}
+
+.decision-row{display:flex;gap:14px;justify-content:center;margin-bottom:20px;flex-wrap:wrap}
+.dec-btn{
+  display:flex;align-items:center;gap:11px;
+  font-size:18px;font-weight:700;border-radius:12px;padding:14px 30px;
+  border:1px solid var(--border);background:var(--surface-2);
+  transition:transform .12s,background .15s,border-color .15s;
+}
+.dec-btn:hover{transform:translateY(-1px)}
+.dec-btn:active{transform:translateY(1px)}
+.dec-btn.reject{border-color:rgba(208,59,59,.55);color:var(--crit-text);background:rgba(208,59,59,.10)}
+.dec-btn.reject:hover{background:rgba(208,59,59,.22)}
+.dec-btn.approve{border-color:rgba(12,163,12,.6);color:var(--good);background:rgba(12,163,12,.12)}
+.dec-btn.approve:hover{background:rgba(12,163,12,.24)}
+.dec-btn.detail{color:var(--ink-2)}
+.dec-btn.detail:hover{background:var(--surface-3);color:var(--ink)}
+
+.quick-row{border-top:1px solid var(--line);padding-top:15px}
+.quick-row .ql{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin-bottom:9px}
+.quick-btns{display:flex;gap:8px;flex-wrap:wrap}
+.qbtn{
+  border:1px solid var(--border);border-radius:99px;background:var(--surface-2);
+  padding:7px 16px;font-size:14px;font-weight:600;color:var(--ink-2);
+  transition:background .14s,color .14s,border-color .14s;
+}
+.qbtn:hover{background:var(--surface-3);color:var(--ink);border-color:rgba(255,255,255,.22)}
+.qbtn.accent{border-color:rgba(57,135,229,.5);color:#8fbdf2}
+.qbtn.accent:hover{background:rgba(57,135,229,.16)}
+.key-help{
+  text-align:center;color:var(--ink-3);font-size:14.5px;margin-top:22px;
+  display:flex;gap:22px;justify-content:center;flex-wrap:wrap;
+}
+
+/* empty deck */
+.deck-done{
+  text-align:center;padding:70px 20px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);
+}
+.deck-done .big{font-size:52px;color:var(--good);line-height:1;margin-bottom:14px}
+.deck-done h3{font-size:26px;margin-bottom:8px}
+.deck-done p{color:var(--ink-2);margin-bottom:22px}
+.deck-done .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+/* ============ detail overlay (sheet) ============ */
+#detailOverlay{
+  position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.58);
+  opacity:0;pointer-events:none;transition:opacity .24s ease;
+}
+#detailOverlay.open{opacity:1;pointer-events:auto}
+.sheet{
+  position:absolute;top:0;right:0;bottom:0;width:min(680px,94vw);
+  background:var(--surface);border-left:1px solid var(--border);
+  transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.75,.3,1);
+  overflow-y:auto;padding:26px 30px 50px;
+}
+#detailOverlay.open .sheet{transform:none}
+.sheet-close{
+  position:sticky;top:0;float:right;font-size:15px;font-weight:700;
+  border:1px solid var(--border);border-radius:9px;padding:7px 14px;
+  background:var(--surface-2);color:var(--ink-2);
+}
+.sheet-close:hover{color:var(--ink);background:var(--surface-3)}
+.sheet h3{font-size:27px;margin-bottom:4px;padding-right:90px}
+.sheet .sub{color:var(--ink-3);margin-bottom:20px;font-size:15px}
+.sheet section{margin-bottom:24px}
+.sheet section > b{
+  display:block;font-size:12.5px;letter-spacing:1.1px;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:10px;font-weight:750;
+}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:7px 16px;font-size:16px}
+.kv dt{color:var(--ink-3)}
+.kv dd{color:var(--ink);word-break:break-word}
+.sheet .prose{font-size:16.5px;color:var(--ink-2);white-space:pre-wrap}
+.timeline{list-style:none}
+.timeline li{position:relative;padding:0 0 16px 24px;font-size:16px;color:var(--ink-2)}
+.timeline li::before{
+  content:"";position:absolute;left:5px;top:8px;width:9px;height:9px;border-radius:99px;
+  background:var(--blue);
+}
+.timeline li::after{
+  content:"";position:absolute;left:9px;top:20px;bottom:-2px;width:1px;background:var(--line);
+}
+.timeline li:last-child::after{display:none}
+.timeline li.warn::before{background:var(--warn)}
+.timeline .when{display:block;font-size:13px;color:var(--ink-3)}
+.notes-box{
+  background:#161615;border:1px dashed #3d3d3a;border-radius:10px;
+  padding:12px 15px;font-size:15.5px;color:var(--ink-2);white-space:pre-wrap;
+}
+
+/* ============ learn panel (modal) ============ */
+#learnOverlay{
+  position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.62);
+  display:none;align-items:center;justify-content:center;padding:24px;
+}
+#learnOverlay.open{display:flex;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.learn-modal{
+  width:min(620px,96vw);max-height:88vh;overflow-y:auto;
+  background:var(--surface);border:1px solid rgba(57,135,229,.5);border-radius:16px;
+  padding:30px 34px 26px;box-shadow:0 24px 70px rgba(0,0,0,.6);
+  animation:popIn .45s cubic-bezier(.2,.85,.3,1.08);
+}
+@keyframes popIn{from{transform:scale(.9) translateY(18px);opacity:0}to{transform:none;opacity:1}}
+.learn-modal .eyebrow{
+  font-size:12.5px;letter-spacing:1.4px;text-transform:uppercase;color:#8fbdf2;
+  font-weight:750;margin-bottom:6px;
+}
+.learn-modal h3{font-size:28px;margin-bottom:6px}
+.learn-modal .sub{color:var(--ink-2);margin-bottom:20px;font-size:16px}
+.rule-list{list-style:none;margin-bottom:24px}
+.rule-list li{
+  display:flex;gap:12px;align-items:baseline;
+  background:rgba(57,135,229,.08);border:1px solid rgba(57,135,229,.3);border-radius:10px;
+  padding:11px 15px;margin-bottom:9px;font-size:17px;
+  opacity:0;animation:ruleIn .45s ease forwards;
+  animation-delay:calc(var(--i) * .5s + .35s);
+}
+@keyframes ruleIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.rule-list li::before{content:"→";color:var(--blue);font-weight:700;flex:none}
+.learn-foot{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.learn-foot .btn{font-size:15.5px;padding:11px 20px}
+
+/* ============ toast ============ */
+#toast{
+  position:fixed;left:50%;bottom:30px;z-index:90;
+  transform:translateX(-50%) translateY(24px);opacity:0;
+  transition:transform .26s cubic-bezier(.2,.75,.3,1),opacity .26s ease;
+  background:var(--surface-3);border:1px solid rgba(255,255,255,.16);border-radius:12px;
+  padding:13px 22px;font-size:16px;font-weight:600;color:var(--ink);
+  box-shadow:0 12px 36px rgba(0,0,0,.55);max-width:min(600px,92vw);text-align:center;
+  pointer-events:none;
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+#toast.info{border-color:rgba(57,135,229,.55)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rule-list li{opacity:1}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-inner">
+    <div class="brand">
+      <h1>Lead Follow-up</h1>
+      <small>human-in-the-loop &middot; nothing sends without you</small>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <button class="tab active" id="tabDash" data-view="dashboard">Dashboard</button>
+      <button class="tab" id="tabDeck" data-view="deck">Review deck</button>
+    </nav>
+    <div class="stats" aria-live="polite">
+      <div class="stat approved"><b id="stApproved">0</b><span>Approved</span></div>
+      <div class="stat rejected"><b id="stRejected">0</b><span>Rejected</span></div>
+      <div class="stat"><b id="stRemaining">0</b><span>Remaining</span></div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn style-chip" id="btnStyleRules" title="Reopen learned style rules">Style rules</button>
+      <button class="btn" id="btnExport">Export decisions</button>
+      <button class="btn" id="btnReset">Reset demo</button>
+    </div>
+  </div>
+</header>
+
+<div id="sampleBanner" role="status">
+  SAMPLE DATA — data lake not loaded yet
+  <small>run the pull + draft scripts, then reload</small>
+</div>
+
+<main>
+  <!-- ================= DASHBOARD ================= -->
+  <div class="view active" id="view-dashboard">
+    <div class="dash-head">
+      <h2>Leads</h2>
+      <span class="src-chip" id="srcChip">loading…</span>
+      <button class="btn primary cta" id="btnStartReview">Start review &rarr;</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Lead</th>
+            <th>Snapshot</th>
+            <th>Channel</th>
+            <th>Stage</th>
+            <th>Last touch</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="leadRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= REVIEW DECK ================= -->
+  <div class="view" id="view-deck">
+    <div class="deck-top">
+      <h2>Review deck</h2>
+      <span class="deck-progress" id="deckProgress"></span>
+    </div>
+    <div class="progress-bar"><i id="progressFill"></i></div>
+    <div id="deckArea"></div>
+    <div class="key-help" id="keyHelp">
+      <span><kbd>&larr;</kbd> reject</span>
+      <span><kbd>&rarr;</kbd> approve</span>
+      <span><kbd>&uarr;</kbd> client detail</span>
+      <span>click the AI draft to edit it — your edits teach it your voice</span>
+    </div>
+  </div>
+</main>
+
+<!-- ================= DETAIL SHEET ================= -->
+<div id="detailOverlay" aria-hidden="true">
+  <div class="sheet" id="detailSheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<!-- ================= LEARN MODAL ================= -->
+<div id="learnOverlay" aria-hidden="true">
+  <div class="learn-modal" role="dialog" aria-modal="true" id="learnModal"></div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+/* ================================================================
+   Lead Follow-up — human-in-the-loop review deck (offline, no deps)
+   Data contracts (see demo_premise.md):
+     ../data_lake/contacts.json  -> array of raw GHL contacts
+     ../data_lake/snapshots.json  -> { contactId: {snapshot,inquiry,channel,stage,last_touch,why_cold,notes} }
+     ../data_lake/drafts.json    -> { contactId: {rule_based,ai_draft,reasoning,ai_draft_v2,style_rules_applied} }
+   ================================================================ */
+
+const LS_KEY = "lead_followup_demo_v1";
+const STALE_DAYS = 5;        // warning
+const VERY_STALE_DAYS = 10;  // serious
+const LEARN_AFTER = 3;       // decisions-with-edits before style learning fires
+
+/* ---------------- embedded sample data (fallback) ---------------- */
+function daysAgoISO(n){ return new Date(Date.now() - n * 864e5).toISOString(); }
+
+const SAMPLE = {
+  contacts: [
+    { id:"smp_maya",   firstName:"Maya",   lastName:"Thompson", email:"maya.thompson@gmail.com",  phone:"+1 416 555 0132", companyName:"", source:"Instagram",          tags:["parent","youth-sprint"],          dateAdded:daysAgoISO(21) },
+    { id:"smp_jordan", firstName:"Jordan", lastName:"Reyes",    email:"jreyes35@outlook.com",     phone:"+1 647 555 0177", companyName:"", source:"Website form",       tags:["adult-athlete"],                  dateAdded:daysAgoISO(14) },
+    { id:"smp_bill",   firstName:"Bill",   lastName:"Hanley",   email:"whanley@eastvalehs.edu",   phone:"+1 905 555 0149", companyName:"Eastvale High School", source:"Email", tags:["coach","team-inquiry"],    dateAdded:daysAgoISO(30) },
+    { id:"smp_tasha",  firstName:"Tasha",  lastName:"Nguyen",   email:"tasha.ngu400@gmail.com",   phone:"+1 289 555 0164", companyName:"", source:"Facebook",           tags:["college","remote-programming"],   dateAdded:daysAgoISO(12) },
+    { id:"smp_devon",  firstName:"Devon",  lastName:"Clarke",   email:"devon.clarke.to@gmail.com",phone:"+1 416 555 0190", companyName:"", source:"Referral",           tags:["parent","group-training","referral"], dateAdded:daysAgoISO(26) }
+  ],
+  snapshots: {
+    smp_maya: {
+      snapshot:"Track mom — her 14-year-old daughter Zoe runs 100m/200m and wants to make the varsity team in September.",
+      inquiry:"Asked if you do 1:1 starts-and-acceleration work for a 14-year-old, and what a month of coaching looks like.",
+      channel:"Instagram DM", stage:"New inquiry", last_touch:daysAgoISO(6),
+      why_cold:"She DM'd during the Regionals weekend — you were trackside all three days and the thread got buried.",
+      notes:"daughter Zoe, 100/200, PB 13.4 hand-timed. mom asked about Sat mornings. seemed price-sensitive?? follow up re: pair sessions"
+    },
+    smp_jordan: {
+      snapshot:"35-year-old rec-league flag football player who keeps getting burned on go routes and finally wants real speed work.",
+      inquiry:"Website form: 'Do you train adults or just kids? Need to get faster for flag season, 2x/week max.'",
+      channel:"Website form", stage:"Replied once", last_touch:daysAgoISO(3),
+      why_cold:"You replied once asking about his schedule; he answered the same night and it has sat unanswered since.",
+      notes:"works downtown, can do 6am. hamstring tweak last year - cleared. wants measurable. mentioned his 40 time twice"
+    },
+    smp_bill: {
+      snapshot:"Assistant track coach at Eastvale High — wants an off-season block for his 4x100 relay squad (4 boys, juniors).",
+      inquiry:"Emailed asking about a 6-week small-group winter block for 4 athletes, and whether you do exchange-zone work.",
+      channel:"Email", stage:"Qualified", last_touch:daysAgoISO(9),
+      why_cold:"His last email asked for a group rate — it needed a custom quote you never got around to building.",
+      notes:"budget from booster club ~$1200. wants Tue/Thu 7pm at their indoor facility. GOOD referral source if this lands"
+    },
+    smp_tasha: {
+      snapshot:"College sophomore sprinter (400m) home for the summer, wants remote programming so she doesn't detrain before fall camp.",
+      inquiry:"FB message: can you write her an 8-week summer block she can run at her hometown track, with weekly check-ins?",
+      channel:"Facebook Messenger", stage:"New inquiry", last_touch:daysAgoISO(5),
+      why_cold:"She messaged the business page — the inbox you only check when someone reminds you it exists.",
+      notes:"runs D2, 400/200. school coach gave her nothing for summer. has gym access. asked about video form checks"
+    },
+    smp_devon: {
+      snapshot:"Dad of twin 12-year-olds who just joined a summer track club — a training-partner referral sent him your way.",
+      inquiry:"Texted asking about group pricing for the twins together, and whether 12 is too young for sprint training.",
+      channel:"Text (referral)", stage:"Sent pricing", last_touch:daysAgoISO(12),
+      why_cold:"You texted the price sheet, he said 'let me talk to their mom,' and nobody ever circled back.",
+      notes:"referred by Marcus W. twins Ava+Amir, total beginners. friendly guy. price sheet sent Jun 23, no reply"
+    }
+  },
+  drafts: {
+    smp_maya: {
+      rule_based:"Hi Maya,\n\nThank you for contacting Stride Workouts! We received your inquiry and would love to tell you more about our training programs. We offer 1:1 coaching, small-group sessions, and remote programming for athletes of all ages and levels.\n\nPlease let us know a good time for a quick call.\n\nBest regards,\nThe Stride Workouts Team",
+      ai_draft:"Hi Maya! Sorry for the slow reply — I was at Regionals all weekend with my athletes. Zoe's goal of making varsity in September is very doable if we start now. I do 1:1 starts-and-acceleration work on Saturday mornings, and I also offer pair sessions if she has a teammate — that brings the cost down. Want me to hold a Saturday 9am slot for a first session? — Coach Cole",
+      reasoning:"She asked about 1:1 for a 14-year-old and hinted at price sensitivity — led with the Saturday slot she asked about and offered the pair-session option before she has to ask.",
+      ai_draft_v2:"Maya — sorry for the slow reply, I was at Regionals all weekend. Zoe making varsity by September is doable if we start now. Saturday 9am 1:1 slots are open, and pair sessions cut the cost if she's got a teammate. Want me to hold this Saturday for her?",
+      style_rules_applied:["Open with the first name — no 'Hi'","No exclamation marks","Keep it under 60 words","End on exactly one question"]
+    },
+    smp_jordan: {
+      rule_based:"Hi Jordan,\n\nThank you for contacting Stride Workouts! We received your inquiry and would love to tell you more about our training programs. We offer 1:1 coaching, small-group sessions, and remote programming for athletes of all ages and levels.\n\nPlease let us know a good time for a quick call.\n\nBest regards,\nThe Stride Workouts Team",
+      ai_draft:"Hey Jordan! Thanks for the details — 6am twice a week works great on my end. A lot of my adult athletes come in wanting a faster 40, so we'd baseline you with a timed 40 in week one and build from there. The hamstring history just means we ramp sprint volume carefully. Should we lock in Tuesday and Thursday 6am starting next week?",
+      reasoning:"He mentioned his 40 time twice — made the timed baseline the hook, and addressed the hamstring so he doesn't have to bring it up.",
+      ai_draft_v2:"Jordan — 6am twice a week works. Week one we baseline your 40, then build from there; the hamstring history just means we ramp volume carefully. Lock in Tue/Thu 6am starting next week?",
+      style_rules_applied:["Open with the first name — no 'Hi'","No exclamation marks","Keep it under 60 words","End on exactly one question"]
+    },
+    smp_bill: {
+      rule_based:"Hi Bill,\n\nThank you for contacting Stride Workouts! We received your inquiry and would love to tell you more about our training programs. We offer 1:1 coaching, small-group sessions, and remote programming for athletes of all ages and levels.\n\nPlease let us know a good time for a quick call.\n\nBest regards,\nThe Stride Workouts Team",
+      ai_draft:"Hi Coach Hanley! Great to hear from you. A 6-week winter block for your 4x100 group is right in my wheelhouse — exchange-zone work included. For 4 athletes at Tue/Thu 7pm at your facility, I can put together a group rate that fits the booster budget you mentioned. Want me to send over a one-page proposal this week?",
+      reasoning:"He's qualified and waiting on a number — moved straight to the proposal, anchored on his stated budget, schedule, and facility.",
+      ai_draft_v2:"Coach Hanley — the 6-week winter block for your 4x100 group works on my end, exchange-zone work included. Tue/Thu 7pm at your facility fits, and I'll price it inside the booster budget. Want the one-page proposal this week?",
+      style_rules_applied:["Open with the first name — no 'Hi'","No exclamation marks","Keep it under 60 words","End on exactly one question"]
+    },
+    smp_tasha: {
+      rule_based:"Hi Tasha,\n\nThank you for contacting Stride Workouts! We received your inquiry and would love to tell you more about our training programs. We offer 1:1 coaching, small-group sessions, and remote programming for athletes of all ages and levels.\n\nPlease let us know a good time for a quick call.\n\nBest regards,\nThe Stride Workouts Team",
+      ai_draft:"Hi Tasha! An 8-week summer block for a D2 400 runner is exactly the kind of remote programming I do — track sessions you can run solo, lifting that matches your gym access, and weekly video form checks so nothing drifts before fall camp. Want me to send the intake form so I can build week one around your current shape?",
+      reasoning:"She asked for structure and check-ins — named all three pieces she asked about and made the next step one small action (intake form).",
+      ai_draft_v2:"Tasha — an 8-week summer block for a 400 runner is exactly what I do remotely: solo track sessions, lifting for your gym setup, weekly video form checks. Send you the intake form so week one matches your current shape?",
+      style_rules_applied:["Open with the first name — no 'Hi'","No exclamation marks","Keep it under 60 words","End on exactly one question"]
+    },
+    smp_devon: {
+      rule_based:"Hi Devon,\n\nThank you for contacting Stride Workouts! We received your inquiry and would love to tell you more about our training programs. We offer 1:1 coaching, small-group sessions, and remote programming for athletes of all ages and levels.\n\nPlease let us know a good time for a quick call.\n\nBest regards,\nThe Stride Workouts Team",
+      ai_draft:"Hi Devon! Just circling back on the twins — 12 is honestly a great age to start, and at that age we keep it fun and mechanics-focused, no heavy loading. The group rate for Ava and Amir together is on the sheet I sent, and the first session is free so they (and mom!) can see how it runs. Would a trial session this week work?",
+      reasoning:"The blocker is the other parent — offered a free trial so 'talk to their mom' becomes 'bring them once,' and answered the too-young worry directly.",
+      ai_draft_v2:"Devon — circling back on Ava and Amir. Twelve is a great age to start; at that age it's all mechanics and games, no heavy loading. First session's free so both of you can watch how it runs. Would a trial this week work?",
+      style_rules_applied:["Open with the first name — no 'Hi'","No exclamation marks","Keep it under 60 words","End on exactly one question"]
+    }
+  }
+};
+
+/* ---------------- state ---------------- */
+let leads = [];          // [{id, contact, snapshot, draft}]
+let usingSample = false;
+let animating = false;
+let editing = false;
+let editCancelled = false;
+let resetArmTimer = null;
+
+let state = {
+  decisions: {},     // id -> "approved" | "rejected"
+  edits: {},         // id -> {original, edited, version, ts}
+  learnedShown: false,
+  v2Applied: false,
+  learnedRules: []
+};
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ state = Object.assign(state, JSON.parse(raw)); }
+  }catch(e){ /* corrupt state -> fresh */ }
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+/* ---------------- utils ---------------- */
+const $ = (sel) => document.querySelector(sel);
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (m) => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]
+  ));
+}
+function daysSince(iso){
+  if(!iso) return null;
+  const t = Date.parse(iso);
+  if(isNaN(t)) return null;
+  return Math.max(0, Math.floor((Date.now() - t) / 864e5));
+}
+function fmtDate(iso){
+  const t = Date.parse(iso);
+  if(isNaN(t)) return "—";
+  return new Date(t).toLocaleDateString(undefined, {year:"numeric", month:"short", day:"numeric"});
+}
+function leadName(c){
+  const n = [c.firstName, c.lastName].filter(Boolean).join(" ").trim();
+  return n || c.contactName || c.email || c.id || "Unknown lead";
+}
+function snapshotOf(lead){
+  return lead.snapshot || { snapshot:"(no snapshot on file yet)", inquiry:"", channel:(lead.contact.source || "—"), stage:"New inquiry", last_touch:lead.contact.dateAdded || "", why_cold:"", notes:"" };
+}
+function leadById(id){ return leads.find(l => l.id === id) || null; }
+function pendingLeads(){ return leads.filter(l => !state.decisions[l.id]); }
+function currentLead(){ return pendingLeads()[0] || null; }
+
+/* which AI draft text a lead shows right now */
+function usesV2(lead){
+  return !!(state.v2Applied && lead.draft && lead.draft.ai_draft_v2 && !state.decisions[lead.id]);
+}
+function baseDraft(lead){
+  if(!lead.draft) return "";
+  return usesV2(lead) ? lead.draft.ai_draft_v2 : (lead.draft.ai_draft || "");
+}
+function displayDraft(lead){
+  const e = state.edits[lead.id];
+  return e ? e.edited : baseDraft(lead);
+}
+
+/* ---------------- data load with graceful fallback ---------------- */
+async function loadJSON(path){
+  const r = await fetch(path, {cache:"no-store"});
+  if(!r.ok) throw new Error(path + " -> HTTP " + r.status);
+  return await r.json();
+}
+async function loadData(){
+  try{
+    const [contacts, snapshots, drafts] = await Promise.all([
+      loadJSON("../data_lake/contacts.json"),
+      loadJSON("../data_lake/snapshots.json"),
+      loadJSON("../data_lake/drafts.json")
+    ]);
+    if(!Array.isArray(contacts) || contacts.length === 0) throw new Error("contacts.json empty");
+    usingSample = false;
+    return {contacts, snapshots: snapshots || {}, drafts: drafts || {}};
+  }catch(err){
+    usingSample = true;
+    return {contacts: SAMPLE.contacts, snapshots: SAMPLE.snapshots, drafts: SAMPLE.drafts};
+  }
+}
+
+/* ---------------- toast ---------------- */
+let toastTimer = null;
+function toast(msg, kind){
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = kind ? kind : "";
+  // restart animation
+  void el.offsetWidth;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+}
+const MOCK_TOAST = "Wired to your CRM in production — off until you trust it.";
+
+/* ---------------- counters + progress ---------------- */
+function renderCounters(){
+  const total = leads.length;
+  let ap = 0, rj = 0;
+  for(const id in state.decisions){
+    if(state.decisions[id] === "approved") ap++;
+    else if(state.decisions[id] === "rejected") rj++;
+  }
+  $("#stApproved").textContent = ap;
+  $("#stRejected").textContent = rj;
+  $("#stRemaining").textContent = Math.max(0, total - ap - rj);
+  const done = ap + rj;
+  $("#deckProgress").textContent = total ? (done + " of " + total + " reviewed") : "";
+  $("#progressFill").style.width = total ? ((done / total) * 100) + "%" : "0%";
+  $("#btnStyleRules").classList.toggle("on", !!state.learnedShown);
+}
+
+/* ---------------- chips ---------------- */
+function statusChip(id){
+  const d = state.decisions[id];
+  if(d === "approved") return '<span class="chip approved">Approved</span>';
+  if(d === "rejected") return '<span class="chip rejected">Rejected</span>';
+  return '<span class="chip pending">Pending</span>';
+}
+function touchCell(iso){
+  const d = daysSince(iso);
+  if(d === null) return '<span class="touch"><span class="dot"></span>—</span>';
+  let cls = "touch";
+  if(d >= VERY_STALE_DAYS) cls += " very-stale";
+  else if(d >= STALE_DAYS) cls += " stale";
+  const label = d === 0 ? "today" : d + "d ago";
+  const stale = d >= STALE_DAYS ? " &middot; stale" : "";
+  return '<span class="' + cls + '"><span class="dot"></span>' + label + stale + '</span>';
+}
+
+/* ---------------- dashboard ---------------- */
+function renderDashboard(){
+  const rows = leads.map((lead) => {
+    const p = snapshotOf(lead);
+    const v2tag = usesV2(lead) ? ' <span class="chip v2">v2</span>' : "";
+    return '<tr data-id="' + esc(lead.id) + '">' +
+      '<td class="name-cell"><b>' + esc(leadName(lead.contact)) + '</b></td>' +
+      '<td class="snapshot-cell" title="' + esc(p.snapshot) + '">' + esc(p.snapshot) + '</td>' +
+      '<td>' + esc(p.channel || "—") + '</td>' +
+      '<td><span class="chip neutral">' + esc(p.stage || "—") + '</span></td>' +
+      '<td>' + touchCell(p.last_touch) + '</td>' +
+      '<td>' + statusChip(lead.id) + v2tag + '</td>' +
+    '</tr>';
+  }).join("");
+  $("#leadRows").innerHTML = rows || '<tr><td colspan="6" style="color:var(--ink-3);padding:30px;text-align:center">No leads loaded</td></tr>';
+  $("#srcChip").textContent = usingSample
+    ? ("sample data · " + leads.length + " leads")
+    : ("data lake · " + leads.length + " leads");
+}
+
+/* ---------------- review deck ---------------- */
+function quickButtonsHTML(){
+  const names = ["Communication pref","Schedule","Assign to rep","Write back to CRM","Create task"];
+  let html = names.map(n => '<button class="qbtn" data-mock="1">' + esc(n) + '</button>').join("");
+  html += '<button class="qbtn accent" data-mock="1">Approve all (no send)</button>';
+  return html;
+}
+
+function cardHTML(lead){
+  const c = lead.contact, p = snapshotOf(lead), d = lead.draft;
+  const days = daysSince(p.last_touch);
+  const v2 = usesV2(lead);
+  const edited = !!state.edits[lead.id];
+  const draftText = displayDraft(lead);
+  const ruleText = d && d.rule_based ? d.rule_based : "(no template draft on file)";
+  const reasoning = d && d.reasoning ? d.reasoning : "";
+
+  let daysChip = "";
+  if(days !== null){
+    let cls = "chip neutral";
+    if(days >= VERY_STALE_DAYS) cls = "chip rejected";
+    else if(days >= STALE_DAYS) cls = "chip";
+    const style = (days >= STALE_DAYS && days < VERY_STALE_DAYS)
+      ? ' style="background:rgba(250,178,25,.13);color:var(--warn);border-color:rgba(250,178,25,.45)"' : "";
+    daysChip = '<span class="' + cls + '"' + style + '>' + (days === 0 ? "touched today" : days + "d since last touch") + '</span>';
+  }
+
+  const appliedRules = (v2 && d && Array.isArray(d.style_rules_applied) && d.style_rules_applied.length)
+    ? '<div class="applied-rules">' + d.style_rules_applied.map(r => '<span class="chip v2">' + esc(r) + '</span>').join("") + '</div>'
+    : "";
+
+  return '' +
+  '<div class="deck-stack">' +
+    (pendingLeads().length > 1 ? '<div class="card-ghost" aria-hidden="true"></div>' : "") +
+    '<article class="lead-card enter" id="leadCard" data-id="' + esc(lead.id) + '">' +
+      '<div class="card-head">' +
+        '<h3>' + esc(leadName(c)) + '</h3>' +
+        '<div class="card-chips">' +
+          '<span class="chip neutral">' + esc(p.channel || c.source || "—") + '</span>' +
+          '<span class="chip neutral">' + esc(p.stage || "—") + '</span>' +
+          daysChip +
+        '</div>' +
+      '</div>' +
+      '<p class="card-snapshot">' + esc(p.snapshot) + '</p>' +
+      (p.why_cold ? '<div class="why-cold"><b>Why it went cold</b><span>' + esc(p.why_cold) + '</span></div>' : "") +
+
+      '<div class="compare">' +
+        '<div class="panel rule-panel">' +
+          '<div class="panel-head"><b>Rule-based template</b><span class="tag">mail merge</span></div>' +
+          '<div class="draft-body">' + esc(ruleText) + '</div>' +
+          '<div class="panel-foot">same message for every lead — only the name changes</div>' +
+        '</div>' +
+        '<div class="panel ai-panel' + '" id="aiPanel">' +
+          '<div class="panel-head"><b>AI draft</b>' +
+            '<span class="tag">' + (v2 ? "v2 · restyled to your voice" : "drafted in your voice") + '</span>' +
+            (edited ? '<span class="edited-badge">edited by you</span>' : "") +
+            '<span class="edit-hint">click to edit ✎</span>' +
+          '</div>' +
+          '<div class="draft-body' + (v2 ? " swap-in" : "") + '" id="aiDraftBody" title="Click to edit">' +
+            (draftText ? esc(draftText) : '<span style="color:var(--ink-3)">(no AI draft on file yet)</span>') +
+          '</div>' +
+          appliedRules +
+          (reasoning ? '<div class="reasoning"><b>Why</b>' + esc(reasoning) + '</div>' : "") +
+        '</div>' +
+      '</div>' +
+
+      '<div class="decision-row">' +
+        '<button class="dec-btn reject" id="btnReject"><kbd>&larr;</kbd> Reject</button>' +
+        '<button class="dec-btn detail" id="btnDetail"><kbd>&uarr;</kbd> Client detail</button>' +
+        '<button class="dec-btn approve" id="btnApprove">Approve <kbd>&rarr;</kbd></button>' +
+      '</div>' +
+
+      '<div class="quick-row">' +
+        '<div class="ql">Quick actions</div>' +
+        '<div class="quick-btns">' + quickButtonsHTML() + '</div>' +
+      '</div>' +
+    '</article>' +
+  '</div>';
+}
+
+function doneHTML(){
+  let ap = 0, rj = 0, ed = 0;
+  for(const id in state.decisions){
+    if(state.decisions[id] === "approved") ap++; else rj++;
+    if(state.edits[id]) ed++;
+  }
+  return '' +
+  '<div class="deck-done">' +
+    '<div class="big">&#10003;</div>' +
+    '<h3>All ' + leads.length + ' leads reviewed</h3>' +
+    '<p>' + ap + ' approved &middot; ' + rj + ' rejected &middot; ' + ed + ' drafts edited (style signal captured)</p>' +
+    '<div class="row">' +
+      '<button class="btn primary" id="btnExportDone">Export decisions</button>' +
+      '<button class="btn" id="btnBackDash">Back to dashboard</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderDeck(){
+  const area = $("#deckArea");
+  const lead = currentLead();
+  if(!lead){
+    area.innerHTML = doneHTML();
+    $("#keyHelp").style.display = "none";
+    const ex = $("#btnExportDone"); if(ex) ex.addEventListener("click", exportDecisions);
+    const bk = $("#btnBackDash"); if(bk) bk.addEventListener("click", () => switchView("dashboard"));
+    return;
+  }
+  $("#keyHelp").style.display = "";
+  area.innerHTML = cardHTML(lead);
+
+  $("#btnReject").addEventListener("click", () => decide("rejected"));
+  $("#btnApprove").addEventListener("click", () => decide("approved"));
+  $("#btnDetail").addEventListener("click", () => openDetail(lead.id));
+  $("#aiDraftBody").addEventListener("click", () => beginEdit(lead.id));
+  area.querySelectorAll("[data-mock]").forEach(b => {
+    b.addEventListener("click", () => toast(MOCK_TOAST, "info"));
+  });
+}
+
+function renderAll(){
+  renderCounters();
+  renderDashboard();
+  renderDeck();
+}
+
+/* ---------------- decisions ---------------- */
+function decide(decision){
+  if(animating || editing) return;
+  const lead = currentLead();
+  if(!lead) return;
+  const card = $("#leadCard");
+  if(!card) return;
+  animating = true;
+  card.classList.remove("enter");
+  card.classList.add(decision === "approved" ? "fly-right" : "fly-left");
+  setTimeout(() => {
+    state.decisions[lead.id] = decision;
+    save();
+    animating = false;
+    renderAll();
+    toast(decision === "approved"
+      ? ("Approved — " + leadName(lead.contact) + "'s follow-up is queued for you to send")
+      : ("Rejected — " + leadName(lead.contact) + "'s draft goes back to the agent"));
+    setTimeout(checkLearning, 350);
+  }, 430);
+}
+
+/* ---------------- inline draft editing (the style signal) ---------------- */
+function beginEdit(id){
+  if(editing || animating) return;
+  const lead = leadById(id);
+  if(!lead) return;
+  const body = $("#aiDraftBody");
+  if(!body) return;
+  editing = true;
+  editCancelled = false;
+  const original = displayDraft(lead);
+  body.outerHTML =
+    '<div id="aiEditWrap">' +
+      '<textarea id="aiEditArea" spellcheck="false"></textarea>' +
+      '<div class="edit-bar"><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save</span><span><kbd>Esc</kbd> cancel</span><span>click away to save</span></div>' +
+    '</div>';
+  const ta = $("#aiEditArea");
+  ta.value = original;
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+
+  ta.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if(e.key === "Escape"){
+      editCancelled = true;
+      ta.blur();
+    }else if((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+      ta.blur();
+    }
+  });
+  ta.addEventListener("blur", () => finishEdit(lead, ta.value));
+}
+
+function finishEdit(lead, newText){
+  editing = false;
+  if(!editCancelled){
+    const base = baseDraft(lead);
+    const trimmed = newText.replace(/\s+$/, "");
+    if(trimmed !== base && trimmed !== ""){
+      state.edits[lead.id] = {
+        original: base,
+        edited: trimmed,
+        version: usesV2(lead) ? 2 : 1,
+        ts: new Date().toISOString()
+      };
+      toast("Edit captured — this is the style signal the agent learns from", "info");
+    }else{
+      delete state.edits[lead.id]; // reverted to original
+    }
+    save();
+  }
+  editCancelled = false;
+  renderDeck();
+  renderCounters();
+}
+
+/* ---------------- style learning ("the crazy part") ---------------- */
+function decisionsWithEdits(){
+  return Object.keys(state.decisions).filter(id => state.edits[id]).length;
+}
+function checkLearning(){
+  if(state.learnedShown) return;
+  if(decisionsWithEdits() >= LEARN_AFTER){
+    state.learnedShown = true;
+    state.learnedRules = collectRules();
+    save();
+    renderCounters();
+    openLearnPanel(false);
+  }
+}
+function anyV2Remaining(){
+  return pendingLeads().some(l => l.draft && l.draft.ai_draft_v2);
+}
+function collectRules(){
+  // preferred source: style_rules_applied in drafts.json (v2 present)
+  const set = [];
+  leads.forEach(l => {
+    if(l.draft && l.draft.ai_draft_v2 && Array.isArray(l.draft.style_rules_applied)){
+      l.draft.style_rules_applied.forEach(r => { if(r && set.indexOf(r) === -1) set.push(r); });
+    }
+  });
+  if(set.length) return set;
+  return rulesFromEdits();
+}
+function rulesFromEdits(){
+  const pairs = Object.values(state.edits);
+  if(!pairs.length) return ["(no edits recorded yet)"];
+  const rules = [];
+  const count = (s, re) => (String(s).match(re) || []).length;
+
+  let lenDelta = 0, exBefore = 0, exAfter = 0, qAfterMax = 0, greetDropped = 0;
+  pairs.forEach(p => {
+    lenDelta += (p.edited.length - p.original.length) / Math.max(1, p.original.length);
+    exBefore += count(p.original, /!/g);
+    exAfter += count(p.edited, /!/g);
+    qAfterMax = Math.max(qAfterMax, count(p.edited, /\?/g));
+    const oFirst = p.original.trimStart().slice(0, 12).toLowerCase();
+    const eFirst = p.edited.trimStart().slice(0, 12).toLowerCase();
+    if(/^(hi|hey|hello|dear)\b/.test(oFirst) && !/^(hi|hey|hello|dear)\b/.test(eFirst)) greetDropped++;
+  });
+  const avgDelta = lenDelta / pairs.length;
+  if(greetDropped >= Math.ceil(pairs.length / 2)) rules.push("Skips the greeting — opens with the first name, straight to the point");
+  if(exAfter < exBefore) rules.push("Drops exclamation marks");
+  if(avgDelta < -0.12) rules.push("Keeps it tight — trims about " + Math.round(Math.abs(avgDelta) * 100) + "% per draft");
+  if(qAfterMax <= 1) rules.push("Ends on exactly one question — one clear next step");
+  if(!rules.length) rules.push("Observed " + pairs.length + " edits — rewriting drafts closer to your phrasing");
+  return rules;
+}
+function openLearnPanel(reopen){
+  const rules = (state.learnedRules && state.learnedRules.length) ? state.learnedRules : collectRules();
+  const canApply = anyV2Remaining() && !state.v2Applied;
+  const applied = state.v2Applied;
+  const n = pendingLeads().filter(l => l.draft && l.draft.ai_draft_v2).length;
+
+  $("#learnModal").innerHTML =
+    '<div class="eyebrow">Style learning &middot; from your edits</div>' +
+    '<h3>Learned style rules</h3>' +
+    '<p class="sub">' + (reopen
+        ? "Extracted from your edited drafts" + (applied ? " — applied to remaining drafts (v2)." : ".")
+        : "You edited " + decisionsWithEdits() + " drafts before deciding. The agent compared your versions against its own and promoted the repeating patterns:") +
+    '</p>' +
+    '<ul class="rule-list">' +
+      rules.map((r, i) => '<li style="--i:' + i + '">' + esc(r) + '</li>').join("") +
+    '</ul>' +
+    '<div class="learn-foot">' +
+      (canApply
+        ? '<button class="btn" id="btnLearnClose">Keep v1 drafts</button>' +
+          '<button class="btn primary" id="btnLearnApply">Apply to ' + n + ' remaining draft' + (n === 1 ? "" : "s") + '</button>'
+        : '<button class="btn primary" id="btnLearnClose">' + (applied ? "Close" : "Got it") + '</button>') +
+    '</div>';
+
+  $("#learnOverlay").classList.add("open");
+  $("#learnOverlay").setAttribute("aria-hidden", "false");
+  const closeBtn = $("#btnLearnClose");
+  if(closeBtn) closeBtn.addEventListener("click", closeLearnPanel);
+  const applyBtn = $("#btnLearnApply");
+  if(applyBtn) applyBtn.addEventListener("click", applyV2);
+}
+function closeLearnPanel(){
+  $("#learnOverlay").classList.remove("open");
+  $("#learnOverlay").setAttribute("aria-hidden", "true");
+}
+function applyV2(){
+  state.v2Applied = true;
+  save();
+  closeLearnPanel();
+  renderAll();
+  const panel = $("#aiPanel");
+  if(panel) panel.classList.add("swapped");
+  toast("Remaining drafts restyled with your learned rules (v2)", "info");
+}
+
+/* ---------------- detail overlay ---------------- */
+let detailOpen = false;
+function openDetail(id){
+  const lead = leadById(id);
+  if(!lead) return;
+  const c = lead.contact, p = snapshotOf(lead);
+  const days = daysSince(p.last_touch);
+  const tags = Array.isArray(c.tags) ? c.tags : (c.tags ? [String(c.tags)] : []);
+
+  const contactRows = [
+    ["Email", c.email], ["Phone", c.phone], ["Company", c.companyName],
+    ["Source", c.source], ["Tags", tags.join(", ")],
+    ["Added", c.dateAdded ? fmtDate(c.dateAdded) : ""], ["Contact ID", c.id]
+  ].filter(r => r[1]).map(r => "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
+
+  const timeline = [];
+  if(c.dateAdded) timeline.push('<li><span class="when">' + esc(fmtDate(c.dateAdded)) + '</span>Lead created via ' + esc(c.source || "unknown source") + '</li>');
+  if(p.inquiry) timeline.push('<li><span class="when">' + esc(p.channel || "") + '</span>' + esc(p.inquiry) + '</li>');
+  if(p.last_touch) timeline.push('<li><span class="when">' + esc(fmtDate(p.last_touch)) + (days !== null ? " · " + days + "d ago" : "") + '</span>Last touch — thread went quiet</li>');
+  if(p.why_cold) timeline.push('<li class="warn"><span class="when">why it went cold</span>' + esc(p.why_cold) + '</li>');
+
+  $("#detailSheet").innerHTML =
+    '<button class="sheet-close" id="btnSheetClose">Close <kbd>Esc</kbd></button>' +
+    '<h3>' + esc(leadName(c)) + '</h3>' +
+    '<div class="sub">' + esc(p.stage || "—") + ' &middot; ' + esc(p.channel || c.source || "—") +
+      (days !== null ? " &middot; last touch " + (days === 0 ? "today" : days + "d ago") : "") + ' &middot; ' + statusChip(lead.id) + '</div>' +
+    '<section><b>Snapshot</b><div class="prose">' + esc(p.snapshot) + '</div></section>' +
+    '<section><b>Contact record (CRM fields)</b><dl class="kv">' + (contactRows || "<dt>—</dt><dd>no fields</dd>") + '</dl></section>' +
+    '<section><b>Inquiry history</b><ul class="timeline">' + (timeline.join("") || "<li>No history on file</li>") + '</ul></section>' +
+    (p.notes ? '<section><b>Notes (owner-drafted)</b><div class="notes-box">' + esc(p.notes) + '</div></section>' : "");
+
+  $("#detailOverlay").classList.add("open");
+  $("#detailOverlay").setAttribute("aria-hidden", "false");
+  detailOpen = true;
+  $("#btnSheetClose").addEventListener("click", closeDetail);
+}
+function closeDetail(){
+  $("#detailOverlay").classList.remove("open");
+  $("#detailOverlay").setAttribute("aria-hidden", "true");
+  detailOpen = false;
+}
+
+/* ---------------- export / reset ---------------- */
+function exportDecisions(){
+  const out = {
+    exported_at: new Date().toISOString(),
+    data_source: usingSample ? "embedded sample" : "data_lake",
+    style_learning: {
+      triggered: state.learnedShown,
+      v2_applied: state.v2Applied,
+      learned_rules: state.learnedRules || []
+    },
+    decisions: leads.map(l => {
+      const e = state.edits[l.id];
+      return {
+        contact_id: l.id,
+        name: leadName(l.contact),
+        decision: state.decisions[l.id] || "pending",
+        draft_version_shown: usesV2(l) ? 2 : ((e && e.version) || (state.decisions[l.id] && state.v2Applied && l.draft && l.draft.ai_draft_v2 ? 2 : 1)),
+        edited: !!e,
+        edit: e ? {original: e.original, edited: e.edited, version: e.version, ts: e.ts} : null,
+        final_draft: displayDraft(l) || null
+      };
+    })
+  };
+  const blob = new Blob([JSON.stringify(out, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "lead-decisions-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".json";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  toast("Decisions exported as JSON — the audit trail", "info");
+}
+
+function resetDemo(){
+  const btn = $("#btnReset");
+  if(!btn.classList.contains("danger-armed")){
+    btn.classList.add("danger-armed");
+    btn.textContent = "Confirm reset?";
+    clearTimeout(resetArmTimer);
+    resetArmTimer = setTimeout(() => {
+      btn.classList.remove("danger-armed");
+      btn.textContent = "Reset demo";
+    }, 3000);
+    return;
+  }
+  clearTimeout(resetArmTimer);
+  btn.classList.remove("danger-armed");
+  btn.textContent = "Reset demo";
+  try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  state = {decisions:{}, edits:{}, learnedShown:false, v2Applied:false, learnedRules:[]};
+  closeDetail();
+  closeLearnPanel();
+  renderAll();
+  toast("Demo state cleared — fresh deck");
+}
+
+/* ---------------- views ---------------- */
+let currentView = "dashboard";
+function switchView(v){
+  currentView = v;
+  $("#view-dashboard").classList.toggle("active", v === "dashboard");
+  $("#view-deck").classList.toggle("active", v === "deck");
+  $("#tabDash").classList.toggle("active", v === "dashboard");
+  $("#tabDeck").classList.toggle("active", v === "deck");
+}
+
+/* ---------------- keyboard ---------------- */
+document.addEventListener("keydown", (e) => {
+  const t = e.target;
+  if(t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;
+
+  if($("#learnOverlay").classList.contains("open")){
+    if(e.key === "Escape"){ e.preventDefault(); closeLearnPanel(); }
+    return;
+  }
+  if(detailOpen){
+    if(e.key === "Escape" || e.key === "ArrowDown" || e.key === "ArrowUp"){
+      e.preventDefault(); closeDetail();
+    }
+    return;
+  }
+  if(currentView !== "deck") return;
+  const lead = currentLead();
+  if(!lead || animating) return;
+
+  if(e.key === "ArrowLeft"){ e.preventDefault(); decide("rejected"); }
+  else if(e.key === "ArrowRight"){ e.preventDefault(); decide("approved"); }
+  else if(e.key === "ArrowUp"){ e.preventDefault(); openDetail(lead.id); }
+});
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  loadState();
+
+  const data = await loadData();
+  const snapshots = data.snapshots, drafts = data.drafts;
+  leads = data.contacts.map(c => ({
+    id: c.id,
+    contact: c,
+    snapshot: snapshots[c.id] || null,
+    draft: drafts[c.id] || null
+  }));
+
+  $("#sampleBanner").classList.toggle("show", usingSample);
+
+  $("#tabDash").addEventListener("click", () => switchView("dashboard"));
+  $("#tabDeck").addEventListener("click", () => switchView("deck"));
+  $("#btnStartReview").addEventListener("click", () => switchView("deck"));
+  $("#btnExport").addEventListener("click", exportDecisions);
+  $("#btnReset").addEventListener("click", resetDemo);
+  $("#btnStyleRules").addEventListener("click", () => openLearnPanel(true));
+  $("#detailOverlay").addEventListener("click", (e) => {
+    if(e.target === $("#detailOverlay")) closeDetail();
+  });
+  $("#leadRows").addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-id]");
+    if(tr) openDetail(tr.getAttribute("data-id"));
+  });
+
+  renderAll();
+}
+boot();
+</script>
+</body>
+</html>

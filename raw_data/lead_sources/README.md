@@ -1,4 +1,4 @@
-# raw_data/client_sources — where your leads live
+# raw_data/lead_sources — where your leads live
 
 Two kinds of sources:
 
